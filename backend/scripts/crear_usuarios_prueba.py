@@ -19,9 +19,12 @@ import argparse
 import sys
 from urllib.parse import urlparse
 
+from pydantic import ValidationError
+
 from app.config import DATABASE_URL
 from app.database.database import Base, SessionLocal, engine
 from app.models.usuario import RolUsuario, Usuario
+from app.schemas.usuario import UsuarioCrearComoAdmin
 from app.seguridad import hashear_contrasena
 
 ANFITRIONES_LOCALES = {"localhost", "127.0.0.1", "::1", ""}
@@ -29,23 +32,53 @@ ANFITRIONES_LOCALES = {"localhost", "127.0.0.1", "::1", ""}
 USUARIOS_DE_PRUEBA = [
     {
         "nombre": "Administrador de Prueba",
-        "email": "admin@gastro.local",
+        "email": "admin@gastro.bo",
         "contrasena": "Admin12345",
         "rol": RolUsuario.ADMIN,
     },
     {
         "nombre": "Grisly Lizarazu",
-        "email": "propietario@gastro.local",
+        "email": "propietario@gastro.bo",
         "contrasena": "Propietario12345",
         "rol": RolUsuario.PROPIETARIO,
     },
     {
         "nombre": "Empleado de Prueba",
-        "email": "empleado@gastro.local",
+        "email": "empleado@gastro.bo",
         "contrasena": "Empleado12345",
         "rol": RolUsuario.EMPLEADO,
     },
 ]
+
+
+def verificar_que_son_validos() -> None:
+    """Valida los datos con el mismo schema que usa la API.
+
+    El script escribe directamente en la base de datos, sin pasar por los
+    endpoints, de modo que nada garantiza por si solo que los usuarios que crea
+    sean aceptables para la API. Ya ocurrio una vez: se usaron correos con el
+    dominio '.local', que Pydantic rechaza por ser de uso reservado. Los
+    usuarios se creaban sin error, pero era imposible iniciar sesion con ellos
+    porque el login fallaba en la validacion antes de comprobar la contrasena.
+
+    Validar aqui convierte ese fallo silencioso en un error inmediato.
+    """
+    for datos in USUARIOS_DE_PRUEBA:
+        try:
+            UsuarioCrearComoAdmin(
+                nombre=datos["nombre"],
+                email=datos["email"],
+                contrasena=datos["contrasena"],
+                rol=datos["rol"],
+            )
+        except ValidationError as error:
+            print(
+                f"ERROR: los datos de '{datos['email']}' no pasan la validacion "
+                f"de la API, por lo que no se podria iniciar sesion con esa "
+                f"cuenta.\n{error}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
 
 
 def verificar_que_es_local() -> None:
@@ -69,6 +102,7 @@ def main() -> None:
     argumentos = analizador.parse_args()
 
     verificar_que_es_local()
+    verificar_que_son_validos()
     Base.metadata.create_all(bind=engine)
 
     sesion = SessionLocal()

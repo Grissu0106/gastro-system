@@ -414,3 +414,15 @@ que no pueda usarse por descuido contra un servidor real.
   que lleguen a otro entorno.
 - `--reiniciar` borra todos los usuarios. Es destructivo por diseño y por eso no
   es el comportamiento por defecto.
+
+> **Lección registrada.** La primera versión del script usó correos con el
+> dominio `.local`. Los usuarios se creaban sin error, pero era imposible
+> iniciar sesión con ellos: `email-validator` rechaza los dominios de uso
+> reservado, así que el login fallaba en la validación con un `422` antes de
+> llegar a comprobar la contraseña.
+>
+> La causa de fondo es que el script escribe directamente en la base de datos y
+> se salta la validación de la API. Por eso ahora valida los datos con el mismo
+> schema que usan los endpoints antes de insertar nada: si un usuario de prueba
+> no podría iniciar sesión, el script se detiene en lugar de crear cuentas
+> inservibles.
