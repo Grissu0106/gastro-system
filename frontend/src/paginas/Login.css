@@ -1,0 +1,124 @@
+.login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--espacio-md);
+  background: linear-gradient(
+    160deg,
+    var(--color-principal-suave) 0%,
+    var(--color-fondo) 55%
+  );
+}
+
+.login__tarjeta {
+  width: 100%;
+  max-width: 25rem;
+  padding: var(--espacio-xl);
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra-md);
+}
+
+.login__encabezado {
+  margin-bottom: var(--espacio-xl);
+}
+
+.login__marca {
+  margin-bottom: var(--espacio-lg);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-principal);
+}
+
+.login__titulo {
+  font-size: 1.5rem;
+}
+
+.login__subtitulo {
+  margin-top: var(--espacio-xs);
+  font-size: 0.875rem;
+  color: var(--color-texto-suave);
+}
+
+.login__formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-lg);
+}
+
+.login__error {
+  padding: var(--espacio-sm) var(--espacio-md);
+  font-size: 0.875rem;
+  color: var(--color-error);
+  background-color: var(--color-error-fondo);
+  border: 1px solid currentcolor;
+  border-radius: var(--radio-sm);
+}
+
+/* --- Campos de formulario, reutilizables --- */
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+.campo__etiqueta {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-texto-suave);
+}
+
+.campo__control {
+  padding: 0.625rem 0.75rem;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-sm);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.campo__control::placeholder {
+  color: var(--color-texto-tenue);
+}
+
+.campo__control:focus {
+  outline: none;
+  border-color: var(--color-principal);
+  box-shadow: 0 0 0 3px rgb(194 65 12 / 0.12);
+}
+
+.campo__control:disabled {
+  background-color: var(--color-fondo);
+  cursor: not-allowed;
+}
+
+/* --- Boton --- */
+
+.boton {
+  padding: 0.625rem 1rem;
+  font-weight: 600;
+  color: #fff;
+  background-color: var(--color-principal);
+  border: none;
+  border-radius: var(--radio-sm);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.boton:hover:not(:disabled) {
+  background-color: var(--color-principal-oscuro);
+}
+
+.boton:focus-visible {
+  outline: 2px solid var(--color-principal);
+  outline-offset: 2px;
+}
+
+.boton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
