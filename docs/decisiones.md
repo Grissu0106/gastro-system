@@ -1,0 +1,265 @@
+# Registro de decisiones técnicas
+
+Este documento registra las decisiones de diseño e implementación tomadas
+durante el desarrollo, junto con el motivo de cada una.
+
+El objetivo es que cualquier persona que retome el proyecto —o la propia autora
+dentro de unos meses— pueda entender **por qué** el sistema es como es, y no
+solo cómo es. Una decisión sin su justificación es indistinguible de un
+descuido.
+
+Cada entrada sigue el formato: **contexto** (qué problema había),
+**decisión** (qué se hizo) y **consecuencias** (qué implica).
+
+| Estado | Significado |
+|---|---|
+| Implementada | La decisión ya está aplicada en el código |
+| Aceptada | Decidida, pendiente de implementar |
+| Pendiente | Identificada, sin resolver aún |
+
+---
+
+## ADR-001 · Declarar dependencias en lugar de versionar el entorno virtual
+
+**Estado:** Implementada
+
+### Contexto
+
+El repositorio tenía dos entornos virtuales versionados (`venv/` en la raíz y
+`backend/venv/`), sumando más de 4.000 archivos y 815.000 líneas.
+
+Al intentar ejecutarlos en otra máquina se comprobó que **no funcionaban**: los
+scripts de un entorno virtual contienen rutas absolutas de la computadora donde
+fue creado. El entorno subido apuntaba a una ruta que no existe en ningún otro
+equipo.
+
+Además, el entorno de la raíz estaba vacío —solo contenía `pip`— y no lo usaba
+nadie.
+
+### Decisión
+
+Retirar ambos entornos del control de versiones y declarar las dependencias en
+`backend/requirements.txt` con versiones fijadas. Cada desarrollador crea su
+entorno localmente con `pip install -r requirements.txt`.
+
+Las versiones se extrajeron de los metadatos de `site-packages` del entorno
+versionado, ya que este no era ejecutable.
+
+### Consecuencias
+
+- El repositorio pasó de 4.101 a 33 archivos versionados.
+- El entorno es reproducible en cualquier máquina y sistema operativo.
+- Se requiere un paso adicional de instalación, documentado en el README.
+- Las versiones quedan fijadas: una actualización es ahora un cambio explícito
+  y revisable, no un efecto secundario silencioso.
+
+---
+
+## ADR-002 · Rotar credenciales en lugar de reescribir el historial
+
+**Estado:** Aceptada — requiere acción de la autora
+
+### Contexto
+
+Los archivos `.env` estaban versionados y publicados en un repositorio público.
+Contenían la contraseña real de PostgreSQL y la clave de firma de los tokens
+JWT.
+
+Retirar un archivo del control de versiones **no lo elimina del historial**:
+sigue siendo recuperable desde cualquier commit anterior.
+
+Existían dos caminos:
+
+1. Reescribir el historial con `git filter-repo` para purgar los archivos.
+2. Rotar las credenciales y dejar el historial intacto.
+
+### Decisión
+
+Rotar las credenciales, sin reescribir el historial.
+
+Reescribir el historial obliga a un `force-push` y a que cualquier persona con
+un clon existente lo descarte y vuelva a clonar. En un proyecto académico con
+una autora principal, el riesgo de romper su copia local supera el beneficio de
+limpiar unos secretos que, una vez rotados, dejan de servir para nada.
+
+La regla general se mantiene: **una credencial publicada se considera
+comprometida de forma permanente.** Lo que la neutraliza es rotarla, no
+esconderla.
+
+### Consecuencias
+
+- Las credenciales antiguas siguen siendo visibles en el historial y deben
+  tratarse como públicas de forma definitiva.
+- Es obligatorio rotar la contraseña de PostgreSQL y generar un `SECRET_KEY`
+  nuevo. Mientras no se haga, el sistema sigue expuesto.
+- Si la contraseña se reutilizaba en otros servicios, también debe cambiarse
+  allí.
+- El repositorio conserva su tamaño histórico (unos 23 MB).
+- `.gitignore` impide que vuelva a ocurrir, y `.env.example` documenta las
+  variables necesarias sin exponer valores.
+
+---
+
+## ADR-003 · Sustituir SHA-256 por bcrypt en el hash de contraseñas
+
+**Estado:** Aceptada — pendiente de implementar
+
+### Contexto
+
+Las contraseñas se almacenaban con `hashlib.sha256(contrasena.encode())`, sin
+salt.
+
+SHA-256 es una función de hash de propósito general, diseñada para ser
+**rápida**. Esa velocidad, que es una virtud para verificar la integridad de un
+archivo, es un defecto para almacenar contraseñas: permite a un atacante probar
+miles de millones de combinaciones por segundo.
+
+La ausencia de salt agrava el problema. Dos usuarios con la misma contraseña
+producen el mismo hash, y cualquier hash puede buscarse directamente en tablas
+precomputadas disponibles públicamente.
+
+### Decisión
+
+Usar **bcrypt**, que fue diseñado específicamente para contraseñas: incorpora
+salt automáticamente y tiene un factor de coste configurable que lo mantiene
+deliberadamente lento.
+
+`bcrypt` ya estaba instalado entre las dependencias del proyecto, simplemente no
+se utilizaba.
+
+### Consecuencias
+
+- Los hashes existentes en `gastro_db` dejan de ser válidos. Los usuarios de
+  prueba deben recrearse; son datos de desarrollo, no hay pérdida real.
+- La verificación de contraseña pasa a costar unos cientos de milisegundos.
+  Esa lentitud es intencional y es precisamente lo que aporta la seguridad.
+
+---
+
+## ADR-004 · Restringir la asignación de rol en el registro público
+
+**Estado:** Aceptada — pendiente de implementar
+
+### Contexto
+
+El endpoint `POST /auth/registro` tomaba el campo `rol` directamente del cuerpo
+de la petición y lo guardaba sin validación alguna.
+
+Cualquier persona con acceso a la API podía crear una cuenta de administrador
+enviando el rol correspondiente. Es una escalada de privilegios que no requiere
+ninguna herramienta especial.
+
+El campo era además un texto libre: un valor mal escrito o con mayúsculas se
+habría guardado sin error, generando roles inexistentes de forma silenciosa.
+
+### Decisión
+
+Dos medidas complementarias:
+
+1. El registro público asigna siempre el rol de menor privilegio. Crear cuentas
+   con roles elevados requiere estar autenticado como administrador.
+2. El rol se valida contra una enumeración cerrada, de modo que un valor no
+   contemplado sea rechazado con un error de validación.
+
+### Consecuencias
+
+- El rol deja de ser algo que el cliente decide y pasa a ser algo que el
+  servidor determina.
+- Se necesita un primer administrador creado directamente en la base de datos o
+  mediante un script de inicialización.
+- Un valor de rol mal escrito falla de inmediato y de forma visible, en lugar de
+  guardarse y provocar un error incomprensible más adelante.
+
+---
+
+## ADR-005 · Migrar de Create React App a Vite
+
+**Estado:** Aceptada — pendiente de implementar
+
+### Contexto
+
+El frontend se generó con Create React App (`react-scripts` 5.0.1). En el
+momento de la auditoría contenía únicamente el código de ejemplo: no había
+trabajo propio que preservar.
+
+Dos problemas concretos:
+
+- **Create React App está descontinuado.** No recibe mantenimiento ni parches
+  de seguridad.
+- `react-scripts` 5.0.1 es anterior a React 19, que es la versión declarada en
+  `package.json`. Esa combinación no está soportada oficialmente y suele
+  provocar conflictos de dependencias durante la instalación.
+
+### Decisión
+
+Migrar a **Vite**, que es la herramienta recomendada actualmente para
+aplicaciones React nuevas.
+
+El momento es el más barato posible: al no existir código propio, la migración
+no puede romper nada.
+
+### Consecuencias
+
+- Se elimina una herramienta sin mantenimiento del proyecto.
+- Desaparece el riesgo de conflictos entre React 19 y el sistema de build.
+- El arranque del servidor de desarrollo y la recarga en caliente son
+  notablemente más rápidos.
+- El comando de desarrollo pasa de `npm start` a `npm run dev`, y el puerto por
+  defecto de Vite es 5173. Se configurará el puerto 3000 para no alterar la
+  configuración de CORS del backend.
+
+---
+
+## ADR-006 · Estilos propios sin librería de componentes
+
+**Estado:** Aceptada
+
+### Contexto
+
+Para la interfaz había que elegir entre escribir CSS propio o incorporar una
+librería como Tailwind o Material UI.
+
+### Decisión
+
+Escribir CSS propio, sin librería de componentes.
+
+### Consecuencias
+
+- No se agrega configuración ni dependencias adicionales al proyecto.
+- En una defensa académica, cada dependencia es algo que hay que saber
+  justificar. Menos piezas externas significa un proyecto más fácil de explicar
+  y de defender.
+- Construir cada componente cuesta más tiempo que usar uno prefabricado.
+- Si más adelante el volumen de interfaz lo justifica, incorporar una librería
+  sigue siendo posible.
+
+---
+
+## ADR-007 · Migrar a Alembic para el esquema de base de datos
+
+**Estado:** Pendiente
+
+### Contexto
+
+Las tablas se crean con `Base.metadata.create_all(bind=engine)` al arrancar la
+aplicación. Este método crea las tablas que no existen, pero **no modifica las
+que ya existen**.
+
+En cuanto se agregue una columna a un modelo, el cambio no se reflejará en una
+base de datos que ya tenga esa tabla creada. El síntoma habitual es un error de
+columna inexistente que no se corresponde con el código, y que suele resolverse
+borrando la base de datos entera.
+
+`alembic` ya figura entre las dependencias del proyecto, pero no está
+inicializado.
+
+### Decisión
+
+Pendiente. Se plantea adoptar Alembic antes de que el modelo de datos crezca,
+previsiblemente al incorporar las tablas de ventas e inventario.
+
+### Consecuencias
+
+- Mientras tanto, cualquier cambio en un modelo existente requiere ajustar la
+  tabla manualmente o recrear la base de datos.
+- Cuanto más se demore, más tablas habrá que incorporar a la migración inicial.
