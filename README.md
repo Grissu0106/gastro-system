@@ -54,9 +54,9 @@ institución con gestión real de insumos.
 | Login con emisión de JWT (`POST /auth/login`) | Completo |
 | Roles (admin, propietario, empleado) | Completo |
 | Verificación de token y endpoints protegidos | Completo |
-| Login en el frontend | En desarrollo |
-| Dashboard | En desarrollo |
-| Registro de ventas | En desarrollo |
+| Login en el frontend | Completo |
+| Dashboard | Completo |
+| Registro de ventas | Completo |
 | Inventario | Pendiente |
 | Módulos de IA | Pendiente |
 

@@ -262,6 +262,88 @@ volver a autenticarse.
 
 ---
 
+## Ventas
+
+Prefijo: `/ventas`. **Todos los endpoints requieren token.**
+
+### `POST /ventas`
+
+Registra una venta a nombre del usuario autenticado.
+
+**Cuerpo de la petición**
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `producto` | string | Sí | Nombre del producto, 1 a 100 caracteres |
+| `cantidad` | entero | Sí | Mayor que cero |
+| `precio_unitario` | decimal | Sí | Mayor que cero, dos decimales |
+
+```json
+{
+  "producto": "Silpancho",
+  "cantidad": 3,
+  "precio_unitario": 35.50
+}
+```
+
+**Respuesta `200 OK`**
+
+```json
+{
+  "id": 1,
+  "producto": "Silpancho",
+  "cantidad": 3,
+  "precio_unitario": 35.50,
+  "total": 106.50,
+  "fecha": "2026-08-31T01:55:12.482913Z",
+  "usuario_id": 2
+}
+```
+
+> **El total y el `usuario_id` no se aceptan del cliente.** El total lo calcula
+> el servidor multiplicando cantidad por precio, y el usuario se toma del token.
+> Enviarlos en el cuerpo no tiene ningún efecto: aceptarlos permitiría registrar
+> una venta de tres unidades a 35,50 con un total de 0,01, o atribuírsela a otra
+> persona.
+
+**Errores**
+
+| Código | Causa |
+|---|---|
+| `401` | Falta el token, es inválido o expiró |
+| `422` | Producto vacío, cantidad menor o igual a cero, o precio no positivo |
+
+---
+
+### `GET /ventas`
+
+Devuelve las ventas de la más reciente a la más antigua.
+
+**Parámetros de consulta**
+
+| Parámetro | Tipo | Por defecto | Descripción |
+|---|---|---|---|
+| `limite` | entero | 50 | Entre 1 y 200 |
+
+**Respuesta `200 OK`** — lista de ventas con el mismo formato que el registro.
+
+---
+
+### `GET /ventas/resumen`
+
+Cifras agregadas que alimentan la tarjeta de ventas del panel.
+
+**Respuesta `200 OK`**
+
+```json
+{
+  "cantidad_ventas": 12,
+  "total_vendido": 1420.50
+}
+```
+
+---
+
 ## Endpoints previstos
 
 Estos endpoints aún no están implementados. Se documentan aquí para fijar el
@@ -269,8 +351,6 @@ contrato antes de construirlos.
 
 | Método | Ruta | Descripción | Fase |
 |---|---|---|---|
-| `POST` | `/ventas` | Registrar una venta | 2 |
-| `GET` | `/ventas` | Listar ventas | 2 |
 | `GET` | `/inventario` | Consultar inventario | 2 |
 | `POST` | `/recetas` | Cargar receta en lenguaje natural | 3 |
 | `GET` | `/predicciones/demanda` | Proyección de demanda | 4 |

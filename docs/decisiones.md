@@ -433,3 +433,48 @@ que no pueda usarse por descuido contra un servidor real.
 > schema que usan los endpoints antes de insertar nada: si un usuario de prueba
 > no podría iniciar sesión, el script se detiene en lugar de crear cuentas
 > inservibles.
+
+---
+
+## ADR-011 · Importes con Numeric y total calculado en el servidor
+
+**Estado:** Implementada
+
+### Contexto
+
+El módulo de ventas maneja dinero, y hay dos formas habituales de equivocarse
+con eso.
+
+La primera es el tipo de dato. Un `Float` no puede representar exactamente la
+mayoría de los valores decimales: en coma flotante, `0.1 + 0.2` no da `0.3`.
+Sobre miles de operaciones ese desvío se acumula hasta producir totales que no
+cuadran con la suma hecha a mano, y esa es exactamente la clase de error que
+destruye la confianza en un sistema de gestión.
+
+La segunda es de dónde sale el total. Si el cliente lo envía en el cuerpo de la
+petición, puede enviar cualquier cosa: tres unidades a 35,50 con un total de
+0,01. Lo mismo vale para el `usuario_id`, que permitiría atribuir una venta a
+otra persona.
+
+### Decisión
+
+Usar `Numeric` en la base de datos y `Decimal` en los schemas, nunca `Float`.
+
+Calcular el total en el servidor a partir de la cantidad y el precio, y tomar
+el usuario del token. Ninguno de los dos figura en el schema de entrada, de
+modo que enviarlos no tiene efecto alguno.
+
+El precio unitario se guarda en cada venta en lugar de consultarse de un
+catálogo: los precios cambian, y una venta pasada debe conservar el importe con
+el que realmente se cobró.
+
+### Consecuencias
+
+- Los importes son exactos y las sumas cuadran con el cálculo manual.
+- El total registrado no depende de lo que envíe el cliente.
+- Los valores llegan al frontend como números de JSON. Para los importes de un
+  emprendimiento gastronómico la precisión de JavaScript es suficiente; si el
+  sistema creciera hasta manejar cifras grandes, habría que transmitirlos como
+  texto y operarlos con una biblioteca decimal.
+- Al mostrar los importes se usa el formato de Bolivia (`es-BO`, moneda `BOB`),
+  con la coma como separador decimal.
