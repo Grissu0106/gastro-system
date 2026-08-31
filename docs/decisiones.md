@@ -329,3 +329,88 @@ seguridad, como el algoritmo de firma o la vigencia del token.
   desplegar el frontend en otra dirección no obliga a modificar el código.
 - Se eliminó además una instrucción `print` que mostraba `DATABASE_URL`
   completa, con usuario y contraseña, en la consola en cada arranque.
+
+---
+
+## ADR-009 · PostgreSQL en un contenedor propio para desarrollo
+
+**Estado:** Implementada
+
+### Contexto
+
+Al intentar conectar el backend con la base de datos apareció un fallo de
+autenticación. La causa no era la contraseña: en el puerto 5432 del equipo no
+había ninguna base de datos del proyecto, sino **el PostgreSQL de otro proyecto
+sin relación**, ejecutándose en un contenedor Docker.
+
+Ese servidor ni siquiera tenía el rol `postgres` que esperaba la cadena de
+conexión, de modo que ninguna contraseña habría funcionado.
+
+El diagnóstico inicial fue equivocado: se atribuyó el fallo a una rotación de
+contraseña a medio hacer, y la corrección propuesta —un `ALTER USER` sobre el
+rol `postgres`— habría cambiado la contraseña del servidor del otro proyecto y
+lo habría dejado inservible. Conviene dejarlo registrado: ante un fallo de
+autenticación, lo primero es confirmar **contra qué servidor** se está hablando,
+antes de tocar credenciales.
+
+### Decisión
+
+Definir un contenedor propio para gastro-system en `backend/docker-compose.yml`,
+publicado en el **puerto 5433** del equipo anfitrión para no competir con lo que
+ya ocupe el 5432.
+
+Los datos se guardan en un volumen con nombre, de modo que sobreviven a
+`docker compose down` y solo se pierden con `docker compose down -v`.
+
+Las credenciales del contenedor se leen de `backend/.env`. El archivo de
+composición no define valores por defecto para ellas: si falta alguna, el
+comando se detiene indicando cuál, en coherencia con el ADR-008.
+
+### Consecuencias
+
+- La base de datos del proyecto queda aislada. Borrar o recrear el contenedor de
+  otro proyecto no afecta a gastro-system, y viceversa.
+- El entorno es reproducible: `docker compose up -d` levanta la misma base en
+  cualquier equipo, sin instalación manual ni pasos de configuración.
+- Se agrega Docker como requisito para esta forma de trabajo. Sigue siendo
+  posible usar una instalación nativa de PostgreSQL; en ese caso solo hay que
+  ajustar `DATABASE_URL` y no hace falta el archivo de composición.
+- La contraseña aparece en dos lugares de `.env`: dentro de `DATABASE_URL` y en
+  `POSTGRES_PASSWORD`. Es una duplicación consciente. Derivar una de la otra
+  ocultaría de dónde sale cada valor, y en un proyecto que se va a defender ante
+  un jurado la claridad vale más que ahorrar una línea. El archivo advierte que
+  ambas deben coincidir.
+
+---
+
+## ADR-010 · Script de usuarios de prueba
+
+**Estado:** Implementada
+
+### Contexto
+
+Tras migrar a bcrypt (ADR-003), las cuentas creadas anteriormente quedaron con
+un hash inservible: existen en la base pero no pueden iniciar sesión.
+
+Para desarrollar el login del frontend hace falta poder entrar con credenciales
+conocidas, y crearlas a mano en cada equipo o cada vez que se recrea la base es
+una fuente de errores.
+
+### Decisión
+
+Agregar `backend/scripts/crear_usuarios_prueba.py`, que crea una cuenta por cada
+uno de los tres roles con contraseñas conocidas. Con `--reiniciar` vacía primero
+la tabla de usuarios.
+
+El script se niega a ejecutarse si `DATABASE_URL` no apunta a `localhost`, para
+que no pueda usarse por descuido contra un servidor real.
+
+### Consecuencias
+
+- Cualquier persona puede dejar la base en un estado conocido con un solo
+  comando, y sabe con qué credenciales entrar.
+- Las contraseñas de prueba están escritas en el repositorio. Es deliberado:
+  no protegen nada, solo sirven en local, y la comprobación de anfitrión impide
+  que lleguen a otro entorno.
+- `--reiniciar` borra todos los usuarios. Es destructivo por diseño y por eso no
+  es el comportamiento por defecto.

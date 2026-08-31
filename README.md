@@ -89,7 +89,7 @@ gastro-system/
 
 - **Python 3.12** o superior
 - **Node.js 18** o superior
-- **PostgreSQL 15** o superior
+- **PostgreSQL 15** o superior, o bien **Docker** (ver paso 2 de la instalación)
 
 ---
 
@@ -102,13 +102,43 @@ git clone https://github.com/Grissu0106/gastro-system.git
 cd gastro-system
 ```
 
-### 2. Crear la base de datos
+### 2. Levantar la base de datos
+
+Hay dos formas. La primera es la recomendada porque no requiere instalar nada
+más y produce el mismo resultado en cualquier equipo.
+
+**Opción A — Con Docker (recomendada)**
+
+Desde `backend/`, tras haber creado el archivo `.env` (paso 3):
+
+```bash
+docker compose up -d
+```
+
+Esto levanta PostgreSQL 17 en el puerto **5433** del equipo, crea la base
+`gastro_db` y conserva los datos en un volumen. Se usa el 5433 y no el 5432
+porque ese último suele estar ocupado por otra instalación de PostgreSQL.
+
+Comandos útiles:
+
+```bash
+docker compose ps        # ver si está corriendo
+docker compose logs -f   # ver los registros
+docker compose down      # detener, conservando los datos
+docker compose down -v   # detener y BORRAR los datos
+```
+
+**Opción B — Con una instalación nativa de PostgreSQL**
 
 Desde `psql` o pgAdmin:
 
 ```sql
 CREATE DATABASE gastro_db;
 ```
+
+En este caso no hace falta el archivo `docker-compose.yml`; solo hay que
+ajustar `DATABASE_URL` en el `.env` con el puerto y las credenciales
+correspondientes.
 
 ### 3. Configurar el backend
 
@@ -156,6 +186,23 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 cd ../frontend
 npm install
 ```
+
+---
+
+## Usuarios de prueba
+
+Las cuentas creadas antes de la migración a bcrypt ya no pueden iniciar sesión.
+Para dejar la base en un estado conocido, desde `backend/` y con el entorno
+virtual activado:
+
+```bash
+python -m scripts.crear_usuarios_prueba --reiniciar
+```
+
+Crea una cuenta por cada rol y muestra las credenciales al terminar. Sin
+`--reiniciar` solo agrega las que falten, sin borrar nada.
+
+> El script solo se ejecuta si `DATABASE_URL` apunta a `localhost`.
 
 ---
 
