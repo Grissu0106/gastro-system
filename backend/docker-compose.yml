@@ -12,6 +12,11 @@
 # estar ocupado por otra instalacion de PostgreSQL. Dentro del contenedor
 # sigue siendo el 5432.
 
+# Nombre explicito del proyecto. Sin esto, docker compose usa el nombre de la
+# carpeta ("backend"), que es demasiado generico y colisiona con los recursos de
+# cualquier otro proyecto que tenga una carpeta con ese mismo nombre.
+name: gastro-system
+
 services:
   postgres:
     image: postgres:17
