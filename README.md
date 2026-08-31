@@ -35,7 +35,7 @@ institución con gestión real de insumos.
 
 | Capa | Tecnología |
 |---|---|
-| Frontend | React 19 + TypeScript |
+| Frontend | React 19 + TypeScript + Vite |
 | Backend | FastAPI (Python 3.12) |
 | Base de datos | PostgreSQL 15+ |
 | ORM | SQLAlchemy 2.0 |
@@ -222,7 +222,7 @@ Documentación interactiva de la API en `http://localhost:8000/docs`
 **Terminal 2 — Frontend** (desde `frontend/`):
 
 ```bash
-npm start
+npm run dev
 ```
 
 Disponible en `http://localhost:3000`

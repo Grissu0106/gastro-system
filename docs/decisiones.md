@@ -193,7 +193,7 @@ cliente haya dejado de poder elegirlo.
 
 ## ADR-005 · Migrar de Create React App a Vite
 
-**Estado:** Aceptada — pendiente de implementar
+**Estado:** Implementada
 
 ### Contexto
 
@@ -223,9 +223,16 @@ no puede romper nada.
 - Desaparece el riesgo de conflictos entre React 19 y el sistema de build.
 - El arranque del servidor de desarrollo y la recarga en caliente son
   notablemente más rápidos.
-- El comando de desarrollo pasa de `npm start` a `npm run dev`, y el puerto por
-  defecto de Vite es 5173. Se configurará el puerto 3000 para no alterar la
-  configuración de CORS del backend.
+- El comando de desarrollo pasa de `npm start` a `npm run dev`. Vite usa el
+  puerto 5173 por defecto; se fijó el 3000 en `vite.config.ts` para no alterar
+  la configuración de CORS del backend.
+- Desaparecen los archivos que generaba Create React App y que el proyecto no
+  usaba: `reportWebVitals.ts`, `setupTests.ts`, `react-app-env.d.ts`, el logo de
+  ejemplo y su prueba asociada.
+- El punto de entrada `index.html` pasa de `public/` a la raíz del frontend, que
+  es donde Vite lo espera, y carga `src/main.tsx` como módulo.
+- El `package-lock.json` se regenera por completo: el anterior correspondía al
+  árbol de dependencias de Create React App, con más de 1.500 paquetes.
 
 ---
 
