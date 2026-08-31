@@ -98,11 +98,18 @@ esconderla.
 - `.gitignore` impide que vuelva a ocurrir, y `.env.example` documenta las
   variables necesarias sin exponer valores.
 
+> **Efecto secundario a tener en cuenta.** Al dejar de versionar un archivo, git
+> lo borra del directorio de trabajo la primera vez que se cambia a una rama
+> donde ya no está versionado. Es lo que ocurrió con `backend/.env` durante esta
+> limpieza: no se perdió nada, porque su contenido seguía en el historial y la
+> plantilla permite reconstruirlo, pero conviene saberlo para no confundirlo con
+> un fallo.
+
 ---
 
 ## ADR-003 · Sustituir SHA-256 por bcrypt en el hash de contraseñas
 
-**Estado:** Aceptada — pendiente de implementar
+**Estado:** Implementada
 
 ### Contexto
 
@@ -138,7 +145,7 @@ se utilizaba.
 
 ## ADR-004 · Restringir la asignación de rol en el registro público
 
-**Estado:** Aceptada — pendiente de implementar
+**Estado:** Implementada
 
 ### Contexto
 
@@ -154,19 +161,31 @@ habría guardado sin error, generando roles inexistentes de forma silenciosa.
 
 ### Decisión
 
-Dos medidas complementarias:
+Tres medidas complementarias:
 
-1. El registro público asigna siempre el rol de menor privilegio. Crear cuentas
-   con roles elevados requiere estar autenticado como administrador.
-2. El rol se valida contra una enumeración cerrada, de modo que un valor no
-   contemplado sea rechazado con un error de validación.
+1. **El schema del registro público ya no incluye el campo `rol`.** No se trata
+   de ignorarlo al procesarlo: el campo no existe en el contrato, de modo que
+   enviarlo no tiene ningún efecto. El servidor asigna siempre `propietario`.
+2. **Las cuentas con rol explícito se crean en `POST /auth/usuarios`**, que
+   exige una sesión de administrador.
+3. **El rol se valida contra la enumeración `RolUsuario`**, de modo que un valor
+   no contemplado se rechaza con un error de validación.
+
+Sobre el rol asignado por defecto: se eligió `propietario` y no el rol de menor
+privilegio. Quien se registra por su cuenta lo hace para dar de alta su propio
+negocio, así que un `empleado` sin negocio asociado sería una cuenta inservible.
+Las cuentas de empleado las crea después el propietario, dentro de su negocio.
+
+Lo que cierra la vulnerabilidad no es cuál sea el rol por defecto, sino que el
+cliente haya dejado de poder elegirlo.
 
 ### Consecuencias
 
 - El rol deja de ser algo que el cliente decide y pasa a ser algo que el
   servidor determina.
 - Se necesita un primer administrador creado directamente en la base de datos o
-  mediante un script de inicialización.
+  mediante un script de inicialización, ya que `/auth/usuarios` exige que ya
+  exista uno.
 - Un valor de rol mal escrito falla de inmediato y de forma visible, en lugar de
   guardarse y provocar un error incomprensible más adelante.
 
@@ -263,3 +282,50 @@ previsiblemente al incorporar las tablas de ventas e inventario.
 - Mientras tanto, cualquier cambio en un modelo existente requiere ajustar la
   tabla manualmente o recrear la base de datos.
 - Cuanto más se demore, más tablas habrá que incorporar a la migración inicial.
+
+---
+
+## ADR-008 · Centralizar la configuración y no definir valores por defecto para los secretos
+
+**Estado:** Implementada
+
+### Contexto
+
+Las variables de entorno se leían con `os.getenv` desde varios archivos, cada
+uno con su propia llamada a `load_dotenv` y sus propios valores por defecto.
+
+El caso más grave estaba en las rutas de autenticación:
+
+```python
+SECRET_KEY = os.getenv("SECRET_KEY", "secreto123")
+```
+
+Si el archivo `.env` faltaba o la variable estaba mal escrita, la aplicación
+arrancaba con normalidad y firmaba todos los tokens con un secreto presente en
+el código fuente. Cualquiera con acceso al repositorio podía falsificar un token
+válido para cualquier usuario y cualquier rol.
+
+Un valor por defecto convierte un error de configuración —que se detecta al
+instante— en una vulnerabilidad silenciosa que puede pasar inadvertida
+indefinidamente.
+
+### Decisión
+
+Concentrar la lectura de variables de entorno en `app/config.py`, y hacer que
+`DATABASE_URL` y `SECRET_KEY` sean obligatorias: si falta cualquiera de las dos,
+el arranque se detiene con un mensaje que indica exactamente qué falta y cómo
+resolverlo.
+
+Se conservan valores por defecto únicamente donde no tienen implicaciones de
+seguridad, como el algoritmo de firma o la vigencia del token.
+
+### Consecuencias
+
+- Una configuración incompleta impide arrancar, en lugar de producir un sistema
+  aparentemente funcional pero inseguro.
+- El error aparece en el arranque y señala la causa, en vez de manifestarse más
+  tarde como un fallo sin relación aparente.
+- Los orígenes permitidos por CORS pasan a ser configurables, de modo que
+  desplegar el frontend en otra dirección no obliga a modificar el código.
+- Se eliminó además una instrucción `print` que mostraba `DATABASE_URL`
+  completa, con usuario y contraseña, en la consola en cada arranque.

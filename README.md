@@ -53,6 +53,7 @@ institución con gestión real de insumos.
 | Registro de usuarios (`POST /auth/registro`) | Completo |
 | Login con emisión de JWT (`POST /auth/login`) | Completo |
 | Roles (admin, propietario, empleado) | Completo |
+| Verificación de token y endpoints protegidos | Completo |
 | Login en el frontend | En desarrollo |
 | Dashboard | En desarrollo |
 | Registro de ventas | En desarrollo |
@@ -191,9 +192,14 @@ Se configuran en `backend/.env`. La plantilla está en `backend/.env.example`.
 | `SECRET_KEY` | Clave para firmar los tokens JWT |
 | `ALGORITHM` | Algoritmo de firma (por defecto `HS256`) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Vigencia del token en minutos |
+| `ORIGENES_PERMITIDOS` | Orígenes autorizados a consumir la API, separados por comas |
 
 > **El archivo `.env` nunca debe subirse al repositorio.** Contiene credenciales
 > reales y está excluido mediante `.gitignore`.
+
+`DATABASE_URL` y `SECRET_KEY` son obligatorias. Si falta alguna, el backend no
+arranca y muestra cuál falta: es preferible a arrancar con una configuración
+incompleta y fallar más tarde por una causa que no lo parece.
 
 ---
 

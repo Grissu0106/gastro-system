@@ -51,25 +51,28 @@ Prefijo: `/auth`
 
 ### `POST /auth/registro`
 
-Crea una cuenta de usuario.
+Registro público. Crea una cuenta con rol `propietario`.
 
 **Cuerpo de la petición**
 
 | Campo | Tipo | Obligatorio | Descripción |
 |---|---|---|---|
-| `nombre` | string | Sí | Nombre completo del usuario |
+| `nombre` | string | Sí | Nombre completo, 1 a 100 caracteres |
 | `email` | string | Sí | Email válido y único en el sistema |
-| `contrasena` | string | Sí | Contraseña en texto plano (se almacena hasheada) |
-| `rol` | string | Sí | `admin`, `propietario` o `empleado` |
+| `contrasena` | string | Sí | Entre 8 y 72 caracteres. Se almacena hasheada con bcrypt |
 
 ```json
 {
   "nombre": "María Quispe",
   "email": "maria@ejemplo.com",
-  "contrasena": "mi_contrasena_segura",
-  "rol": "propietario"
+  "contrasena": "mi_contrasena_segura"
 }
 ```
+
+> **El rol no se acepta en este endpoint.** No forma parte del contrato, de modo
+> que enviarlo no tiene ningún efecto: el servidor asigna siempre `propietario`.
+> Para crear cuentas con otro rol existe [`POST /auth/usuarios`](#post-authusuarios),
+> que exige sesión de administrador. El motivo está en el ADR-004.
 
 **Respuesta `200 OK`**
 
@@ -91,7 +94,54 @@ La contraseña nunca se devuelve.
 | Código | Causa |
 |---|---|
 | `400` | El email ya está registrado |
-| `422` | Falta un campo obligatorio o el email tiene formato inválido |
+| `422` | Falta un campo obligatorio, el email tiene formato inválido o la contraseña no cumple la longitud requerida |
+
+---
+
+### `POST /auth/usuarios`
+
+Crea una cuenta indicando su rol. **Requiere sesión de administrador.**
+
+**Cabecera obligatoria**
+
+```
+Authorization: Bearer <token de un usuario con rol admin>
+```
+
+**Cuerpo de la petición**
+
+Los mismos campos que el registro público, más el rol:
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `nombre` | string | Sí | Nombre completo, 1 a 100 caracteres |
+| `email` | string | Sí | Email válido y único en el sistema |
+| `contrasena` | string | Sí | Entre 8 y 72 caracteres |
+| `rol` | string | Sí | Exactamente `admin`, `propietario` o `empleado` |
+
+```json
+{
+  "nombre": "Carlos Mamani",
+  "email": "carlos@ejemplo.com",
+  "contrasena": "otra_contrasena_segura",
+  "rol": "empleado"
+}
+```
+
+**Respuesta `200 OK`** — igual que la del registro.
+
+**Errores**
+
+| Código | Causa |
+|---|---|
+| `400` | El email ya está registrado |
+| `401` | Falta el token, es inválido o expiró |
+| `403` | El usuario autenticado no es administrador |
+| `422` | El rol no es uno de los tres valores válidos |
+
+> El rol distingue mayúsculas: `"ADMIN"` se rechaza con `422`. Es deliberado —
+> aceptar variantes permitiría que un valor mal escrito se guardara como un rol
+> que después no coincide con ninguna comprobación.
 
 ---
 
@@ -135,11 +185,54 @@ Autentica al usuario y devuelve un token de acceso.
 | Código | Causa |
 |---|---|
 | `401` | Email inexistente o contraseña incorrecta |
+| `403` | La cuenta existe y la contraseña es correcta, pero está desactivada |
 | `422` | Falta un campo obligatorio o el email tiene formato inválido |
 
 > La respuesta `401` es deliberadamente ambigua: no distingue entre "el email no
 > existe" y "la contraseña es incorrecta". Diferenciarlas permitiría a un
 > atacante averiguar qué emails están registrados en el sistema.
+
+> Las cuentas creadas antes de la migración a bcrypt tienen un hash que ya no es
+> válido y reciben `401`. Deben registrarse de nuevo. Ver ADR-003.
+
+---
+
+### `GET /auth/yo`
+
+Devuelve los datos del usuario correspondiente al token. **Requiere token.**
+
+El frontend lo usa al recargar la página para comprobar si la sesión guardada
+sigue siendo válida.
+
+**Cabecera obligatoria**
+
+```
+Authorization: Bearer <token>
+```
+
+**Respuesta `200 OK`**
+
+```json
+{
+  "id": 1,
+  "nombre": "María Quispe",
+  "email": "maria@ejemplo.com",
+  "rol": "propietario",
+  "activo": true,
+  "fecha_registro": "2026-08-30T14:32:10.123456Z"
+}
+```
+
+**Errores**
+
+| Código | Causa |
+|---|---|
+| `401` | Falta el token, es inválido, fue alterado o expiró |
+| `403` | La cuenta fue desactivada después de emitir el token |
+
+> Los datos se consultan en la base de datos, no se leen del token. Un token
+> sigue siendo válido hasta que expira, y en ese plazo la cuenta pudo
+> desactivarse o cambiar de rol.
 
 ---
 
@@ -176,7 +269,6 @@ contrato antes de construirlos.
 
 | Método | Ruta | Descripción | Fase |
 |---|---|---|---|
-| `GET` | `/auth/yo` | Datos del usuario autenticado | 1 |
 | `POST` | `/ventas` | Registrar una venta | 2 |
 | `GET` | `/ventas` | Listar ventas | 2 |
 | `GET` | `/inventario` | Consultar inventario | 2 |
