@@ -1,0 +1,23 @@
+# Dependencias directas del backend.
+# Instalar con:  pip install -r requirements.txt
+# Versiones fijadas para que el entorno sea reproducible entre maquinas.
+
+# --- Framework web y servidor ---
+fastapi==0.141.1
+uvicorn==0.52.4
+
+# --- Base de datos ---
+sqlalchemy==2.0.52
+psycopg2-binary==2.9.12
+alembic==1.19.1
+
+# --- Validacion de datos ---
+pydantic==2.13.4
+email-validator==2.3.0
+
+# --- Autenticacion y seguridad ---
+python-jose==3.5.0
+bcrypt==4.0.1
+
+# --- Configuracion ---
+python-dotenv==1.2.3
