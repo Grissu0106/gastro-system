@@ -20,3 +20,25 @@ export interface RespuestaToken {
   token_type: string
   usuario: Usuario
 }
+
+export interface Venta {
+  id: number
+  producto: string
+  cantidad: number
+  /** Llega como número en el JSON, con dos decimales. */
+  precio_unitario: number
+  total: number
+  fecha: string
+  usuario_id: number
+}
+
+export interface NuevaVenta {
+  producto: string
+  cantidad: number
+  precio_unitario: number
+}
+
+export interface ResumenVentas {
+  cantidad_ventas: number
+  total_vendido: number
+}
