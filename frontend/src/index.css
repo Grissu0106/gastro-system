@@ -102,3 +102,12 @@ h3 {
   white-space: nowrap;
   border: 0;
 }
+
+/* Estado de carga a pantalla completa, mientras se valida la sesión. */
+.cargando {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  color: var(--color-texto-suave);
+}
