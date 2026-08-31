@@ -1,0 +1,39 @@
+# PostgreSQL para desarrollo local.
+#
+# Levantar:   docker compose up -d
+# Detener:    docker compose down
+# Borrar todo (incluidos los datos):  docker compose down -v
+#
+# Las variables se leen del archivo .env de esta misma carpeta. Si falta
+# alguna, el comando se detiene indicando cual es: es preferible a arrancar
+# con una configuracion a medias.
+#
+# Se usa el puerto 5433 en el equipo anfitrion, no el 5432, porque ese suele
+# estar ocupado por otra instalacion de PostgreSQL. Dentro del contenedor
+# sigue siendo el 5432.
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: gastro-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?falta POSTGRES_USER en el archivo .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en el archivo .env}
+      POSTGRES_DB: ${POSTGRES_DB:?falta POSTGRES_DB en el archivo .env}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - datos_postgres:/var/lib/postgresql/data
+    healthcheck:
+      # Permite saber cuando la base acepta conexiones. Sin esto, el backend
+      # puede intentar conectarse antes de que PostgreSQL termine de arrancar.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  # Volumen con nombre: los datos sobreviven a "docker compose down".
+  # Solo se borran con "docker compose down -v".
+  datos_postgres:
