@@ -4,6 +4,7 @@ import RutaProtegida from './componentes/RutaProtegida'
 import { AutenticacionProveedor } from './contexto/AutenticacionContexto'
 import Login from './paginas/Login'
 import Panel from './paginas/Panel'
+import Ventas from './paginas/Ventas'
 
 export default function App() {
   return (
@@ -16,6 +17,14 @@ export default function App() {
             element={
               <RutaProtegida>
                 <Panel />
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/ventas"
+            element={
+              <RutaProtegida>
+                <Ventas />
               </RutaProtegida>
             }
           />
